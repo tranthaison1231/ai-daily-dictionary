@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Header } from '../components/Header';
 import { DictationGame } from '../components/DictationGame';
-import { SettingsModal, UserLevel } from '../components/SettingsModal';
+import { SettingsModal } from '../components/SettingsModal';
+import { UserLevel } from '@/services/types';
 
 export default function Home() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -25,6 +26,7 @@ export default function Home() {
       <main className="container mx-auto">
         <DictationGame userLevel={userLevel} />
       </main>
+
       <SettingsModal 
         isOpen={isSettingsOpen} 
         onClose={() => setIsSettingsOpen(false)}
