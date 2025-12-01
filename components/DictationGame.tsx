@@ -174,8 +174,30 @@ export const DictationGame: React.FC<DictationGameProps> = ({ userLevel }) => {
     source.start();
   }, [audioBuffer, useWebSpeech, currentText]);
 
+  // Feedback State
+  const [diffResult, setDiffResult] = useState<{ word: string; isCorrect: boolean }[] | null>(null);
+
+  const checkAnswer = (target: string, input: string) => {
+    // Normalize text: remove punctuation for comparison, keep for display? 
+    // Actually, for the "masking" display, we want to show the TARGET words.
+    // So we split the TARGET.
+    
+    const clean = (s: string) => s.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g,"").toLowerCase();
+    const targetWords = target.split(/\s+/);
+    const inputWords = input.trim().split(/\s+/);
+    
+    // Simple index-based matching for now
+    return targetWords.map((word, index) => {
+      const inputWord = inputWords[index];
+      const isCorrect = inputWord && clean(word) === clean(inputWord);
+      return { word, isCorrect };
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setDiffResult(null);
+    setFeedback(null);
     
     if (mode === 'WORD' && wordData) {
       const target = wordData.word.trim().toLowerCase();
@@ -185,22 +207,50 @@ export const DictationGame: React.FC<DictationGameProps> = ({ userLevel }) => {
         setStatus(GameStatus.SUCCESS);
         playAudio();
       } else {
-        setFeedback("Not quite! Try listening again.");
-        setTimeout(() => setFeedback(null), 2000);
+        // For single word, we can just show the mask if length matches? 
+        // Or just keep simple feedback for single word?
+        // User request seems targeted at Sentence/Story.
+        // But let's apply consistent logic.
+        // For word, maybe just show "Incorrect" and mask it?
+        setFeedback("Incorrect"); 
+        // We can also use diffResult for word mode if we want to show partials?
+        // Let's stick to simple feedback for WORD for now, or maybe the user wants it everywhere.
+        // "For failing word let mark it" implies Sentence mode mainly.
+        
+        // Generate hint revealing correct characters
+        let hint = '';
+        const targetChars = wordData.word.split('');
+        const inputChars = userInput.trim().toLowerCase().split('');
+        
+        targetChars.forEach((char, index) => {
+            if (inputChars[index] && inputChars[index].toLowerCase() === char.toLowerCase()) {
+                hint += char;
+            } else {
+                hint += '*';
+            }
+        });
+        setFeedback(`Incorrect. Hint: ${hint}`);
       }
     } else if (mode === 'SENTENCE' && sentenceData) {
-      const target = sentenceData.sentence.trim().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g,"").toLowerCase();
-      const input = userInput.trim().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g,"").toLowerCase();
+      const target = sentenceData.sentence.trim();
+      const input = userInput.trim();
+      
+      // Strict check for success
+      const cleanTarget = target.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g,"").toLowerCase();
+      const cleanInput = input.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g,"").toLowerCase();
 
-      if (input === target) {
+      if (cleanInput === cleanTarget) {
         setStatus(GameStatus.SUCCESS);
         playAudio();
       } else {
-        setFeedback("Check your spelling and try again.");
-        setTimeout(() => setFeedback(null), 2000);
+        // Generate Diff
+        const diff = checkAnswer(target, input);
+        setDiffResult(diff);
+        setFeedback("Incorrect");
       }
     } else if (mode === 'STORY' && storyData) {
-        // For story, we just finish and show comparison
+        // For story, we usually just finish. But maybe we want intermediate checks?
+        // Current logic finishes immediately.
         setStatus(GameStatus.SUCCESS);
     }
   };
@@ -382,6 +432,24 @@ export const DictationGame: React.FC<DictationGameProps> = ({ userLevel }) => {
                 <span className="bg-slate-100 px-2 py-1 rounded">{wordData?.word.length} letters</span>
              </div>
         )}
+
+        {/* Diff Result Display for Sentence Mode */}
+        {!isRevealed && mode === 'SENTENCE' && diffResult && (
+            <div className="mt-6 p-4 bg-amber-50 rounded-xl border border-amber-100 text-left">
+                <div className="flex items-center gap-2 mb-2 text-amber-700 font-bold text-sm">
+                    <AlertCircle size={16} />
+                    <span>Incorrect</span>
+                </div>
+                <p className="text-lg font-serif leading-relaxed">
+                    {diffResult.map((item, idx) => (
+                        <span key={idx} className={item.isCorrect ? "text-green-600 font-medium" : "text-slate-300"}>
+                            {item.isCorrect ? item.word : item.word.replace(/./g, '*')}
+                            {" "}
+                        </span>
+                    ))}
+                </p>
+            </div>
+        )}
       </div>
 
       {/* Input Section */}
@@ -396,7 +464,7 @@ export const DictationGame: React.FC<DictationGameProps> = ({ userLevel }) => {
                         placeholder="Type the word here..."
                         className={`
                             w-full text-center text-2xl sm:text-3xl font-serif font-bold py-4 bg-transparent border-b-2 outline-none transition-colors
-                            ${feedback ? 'border-red-400 text-red-500 animate-pulse' : 'border-slate-300 focus:border-primary text-slate-800'}
+                            ${feedback ? 'border-red-400 text-red-500' : 'border-slate-300 focus:border-primary text-slate-800'}
                         `}
                         autoFocus
                         autoComplete="off"
@@ -410,7 +478,7 @@ export const DictationGame: React.FC<DictationGameProps> = ({ userLevel }) => {
                         placeholder="Type the sentence here..."
                         className={`
                             w-full text-center text-xl font-serif font-medium py-4 bg-transparent border-b-2 outline-none transition-colors resize-none h-24
-                            ${feedback ? 'border-red-400 text-red-500 animate-pulse' : 'border-slate-300 focus:border-primary text-slate-800'}
+                            ${feedback ? 'border-red-400 text-red-500' : 'border-slate-300 focus:border-primary text-slate-800'}
                         `}
                         autoFocus
                         autoComplete="off"
@@ -445,7 +513,8 @@ export const DictationGame: React.FC<DictationGameProps> = ({ userLevel }) => {
                         <ChevronRight size={18} />
                     </button>
                 </div>
-                {feedback && (
+                {/* Only show feedback text if it's NOT just "Incorrect" (which is handled by diff view) or if it's WORD mode */}
+                {feedback && mode !== 'SENTENCE' && (
                     <p className="absolute -bottom-8 left-0 right-0 text-center text-red-500 text-sm font-medium animate-bounce">
                         {feedback}
                     </p>

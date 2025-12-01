@@ -25,11 +25,6 @@ export default function Home() {
       <main className="container mx-auto">
         <DictationGame userLevel={userLevel} />
       </main>
-
-      <footer className="py-8 text-center text-slate-400 text-sm">
-        <p>© {new Date().getFullYear()} Dictation Daily. Powered by Gemini AI.</p>
-      </footer>
-
       <SettingsModal 
         isOpen={isSettingsOpen} 
         onClose={() => setIsSettingsOpen(false)}
